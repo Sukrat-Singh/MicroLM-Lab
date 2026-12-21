@@ -1,0 +1,25 @@
+{
+  "model": {
+    "context_length": 128,
+    "d_model": 192,
+    "n_layers": 4,
+    "ffn_dim": 512,
+    "n_heads": 4,
+    "norm": "rms"
+  },
+  "seed": 42,
+  "precision": "fp32",
+  "updates": 512,
+  "microbatch_size": 8,
+  "accumulation_steps": 2,
+  "val_tokens": 32768,
+  "eval_every": 64,
+  "peak_lr": 0.0003,
+  "min_lr": 0.00003,
+  "warmup_steps": 26,
+  "weight_decay": 0.1,
+  "beta1": 0.9,
+  "beta2": 0.95,
+  "eps": 1e-8,
+  "grad_clip": 1.0
+}
