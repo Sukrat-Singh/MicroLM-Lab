@@ -1,27 +1,33 @@
-# Experiment Protocol — preregistered proposal
+# Experiment protocol · frozen 2026-12-22
 
-**No experiments have been executed.** Values below are candidate settings, frozen after an approved GPU pilot. Any changes are logged, justified, and approved before comparative runs.
+The [P01 pilot](STATUS.md) completed on a Tesla T4. It is excluded from every comparison. The original baseline budget and priority order are retained. Material changes require documented approval before execution.
+
+## Run plan
+- Begin with a fresh B01 using [baseline.json](../configs/baseline.json). Never resume from P01. Check the B01 evidence and remaining quota before A01, then S01 and S02 in order. Keep the common token budget fixed and skip lower-priority runs if needed. No launch is authorized by this plan.
+- Recreate the P01 subset from TinyStories revision `f54c09fd23315a6f9c86f9dc80f725de7d8f9c64` using the same ordered 20,000/2,000 prefixes and preprocessing. Before training verify manifest SHA-256 `d84ac79bd0da1db0c30e960ddbf6481408aae74c29ce5f14616614fb988d12d6` and tokenizer SHA-256 `d4bd78d383031ae46ee6df46e387a684acc78ae8a673ceab91524fd0433eb87e`. Stop on mismatch. Reuse identical prepared artifacts for paired runs.
+- Use the final checkpoint for sample generation. Fix the prompts to `Once upon a time` and `One morning, a little girl`, seed 42 per prompt, temperature 1.0, no top-k filter and at most 64 new tokens or EOS. Preserve all samples.
+- Use the same GPU type and software stack for timing comparisons. Record any deviation and limit claims accordingly.
 
 ## Environment and budget
 - Do not run sustained training on the laptop. See AGENTS.md. Verify provider access, GPU model, available memory, storage/quota, runtime and cost before requesting user approval. No credentials in repo or automatic paid provisioning.
 - Proposed remote budget: up to 90 GPU minutes, zero expenditure unless separately approved. Stop before exceeding approved budget. Preserve checkpoints/logs on interruption; never present interrupted runs as complete.
-- First run a short, approved GPU pilot (e.g., 10–20 updates, model/data sanity checks), measure actual tokens/s and peak memory; use measured throughput to determine feasible equal token budget. Pilot excluded from reported comparative results.
+- P01 measured 10,691 training targets/s and 155.5 MiB peak allocated on the small model. Reserve time for costs outside updates and confirm the remaining budget including previous sessions.
 - For five-hour scope, reduce number of runs rather than distort comparisons, or explicitly lower the shared token budget before starting comparison. No CPU fallback.
 
 ## Shared design
-| Setting | Proposed value |
+| Setting | Frozen value |
 |---|---|
 | Corpus | Fixed, checksummed TinyStories subset |
 | Tokenizer | Same train-only BPE artifact, vocab target 2048 |
 | Sequence length | 128 |
-| Batch | 16 sequences/update, microbatch 8 x accumulation 2 if supported |
-| Target training tokens | 1,048,576 (512 updates at 2048 tokens/update); provisional after pilot |
-| Validation cadence | Initial, every 64 updates, final; same fixed val token set, proposed up to 32,768 tokens |
+| Batch | 16 sequences/update, microbatch 8 x accumulation 2 |
+| Target training tokens | 1,048,576 (512 updates at 2048 tokens/update) |
+| Validation cadence | Initial, every 64 updates, final; same fixed val token set, first 32,768 targets |
 | Optimizer | AdamW, beta1=0.9 beta2=0.95, eps=1e-8; weight_decay=0.1, explicit parameter-group policy (exclude norm and bias) |
-| Learning rate | peak 3e-4; linear warmup 5% of updates then cosine decay to 3e-5 |
+| Learning rate | peak 3e-4; linear warmup for 26 updates then cosine decay to 3e-5 |
 | Gradient clipping | global norm 1.0; log preclip norm |
 | Seeds | 42 initially; if available repeat paired runs using seed 123 |
-| Precision | FP32 default; approved common precision for all comparable runs; if AMP used, unscale before clipping |
+| Precision | FP32 for all planned runs |
 | Evaluation | token-weighted cross entropy, exp(loss), fixed prompts and generation settings |
 
 Use same dataset iteration order and tokenizer across paired runs, update count, effective batch, sequence length, precision, schedule, seed and criterion. Do not cherry-pick checkpoints; primary endpoint is fixed-budget final validation loss. Report best val loss separately if relevant.
@@ -54,4 +60,4 @@ Perplexity = exp(token-weighted held-out CE). Lower loss on the same tokenizer/s
 5. Interpret results, confounders and failures; propose follow-up experiments.
 6. Reproduction commands and artifact locations.
 
-Until real data exists, use the status file only; do not create placeholder numerical results.
+Keep pilot evidence separate from all comparison tables and plots.

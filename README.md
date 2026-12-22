@@ -2,7 +2,7 @@
 
 A resource-constrained research engineering project investigating training dynamics of small LLaMA-inspired language models.
 
-**Gates 1 and 2 passed on CPU.** The corrected snapshot passed all 59 tests and a separate four-command check using synthetic stories. No TinyStories experiment or GPU pilot has run. See [the evidence log](docs/STATUS.md).
+**Gates 1 and 2 passed on CPU.** The corrected snapshot passed all 59 tests and a separate four-command check using synthetic stories. **Gate 3 passed** with a 10-update TinyStories pilot on a Tesla T4. The full baseline and comparisons have not started. See [the evidence log](docs/STATUS.md).
 
 ## Research objective
 
@@ -40,7 +40,7 @@ For real data, first verify the source, terms and immutable revision. Supply two
 
 The tokenizer learns from training stories only. Each split is packed independently. At context 128, each window supplies 129 IDs and advances by 128. Inputs omit the last ID and targets omit the first. Attention can cross EOS inside a window.
 
-The baseline below is provisional. It requires a separately approved GPU environment and compatible PyTorch build. Run the resume command only for an interrupted run with the original configuration and data.
+The baseline configuration is frozen for Gate 4. It requires a separately approved GPU environment and compatible PyTorch build. Run the resume command only for an interrupted run with the original configuration and data.
 
 ```sh
 python -m microlm.train --config configs/baseline.json --data data/prepared --output runs/B01 --device cuda

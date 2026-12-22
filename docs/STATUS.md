@@ -1,30 +1,50 @@
 # Project status
 
-Last updated 2026-12-21 after Gate 2 CLI verification and independent sign-off.
+Last updated 2026-12-22 after verifying the successful P01-r2 GPU pilot.
 
 ## Verified
-- Gate 1 decoder and unit tests exist under `src/microlm/` and `tests/`. No dataset downloaded.
+- Gate 1 decoder and unit tests exist under `src/microlm/` and `tests/`. TinyStories was prepared on Colab.
 - Laptop reported an Intel Core i3-1115G4 (2 physical cores / 4 logical), ~14 GiB usable RAM, integrated GPU only, ~84 GB free on the working filesystem.
 - A temperature observation during the prior assessment was 92°C; no local training authorized.
 - The relocated `.venv` points to uv Python 3.12.14. Its installed metadata includes torch 2.12.0+cpu and pytest 9.2.0. It lacks tokenizers 0.22.2 and has stale launchers. Do not use it for verification.
 
 ## Gates
-- Gate 0 complete. Architect reviewed the design and protocol. No Git repository initialized.
+- Gate 0 complete. Architect reviewed the design and protocol. Git initialization was deferred until Gate 2 passed.
 - Gate 1 complete for the verified CPU snapshot. Independent reviewer and tester found no blockers.
 - Gate 2 complete for the synthetic CPU snapshot. The corrected suite passed 59 tests and the separate CLI check passed all four module commands. Independent reviewer and tester found no blockers.
-- Gates 3–5 have not started.
+- Gate 3 complete. P01 passed independent evidence review and the comparison protocol is frozen. Gates 4–5 have not started.
 
 ## Experiments
-All planned runs B01, A01, S01, S02, A02, L01/L02 are unstarted. Only synthetic fixture results are available.
+All planned runs B01, A01, S01, S02, A02, L01/L02 are unstarted. P01 is a feasibility pilot excluded from the comparison matrix.
 
 ## Open decisions
-- Confirm GPU provider/access, runtime, budget and artifact transfer method.
-- Local runtime tests are suspended by user instruction. GPU compatibility remains unverified.
-- Verify TinyStories license/terms and immutable revision.
-- Freeze experiment settings only after a separately approved GPU pilot.
+- Confirm free Colab GPU access, quota, hardware and remaining time before Gate 4. Return the private evidence ZIP by direct download.
+- Local runtime tests are suspended by user instruction. The verified GPU configuration is limited to the P01 T4 environment.
+- Recheck dataset terms before any redistribution. No dataset or derived artifacts are to be published.
+- Confirm total connected minutes across attempts, billing and runtime teardown. The ZIP cannot establish these.
 
 ## Next step
-Complete the Gate 2 learning checkpoint on shifted targets and packing. Obtain approval before Gate 3 planning and separate approval before launching a pilot. The private GitHub repository `Sukrat-Singh/MicroLM-Lab` was confirmed via read-only metadata on 2026-12-21. Local Git remains uninitialized. No remote connection, commit or push was made.
+Do not repeat P01. Confirm remaining free quota and obtain Gate 4 approval before preparing or launching B01. Start B01 from fresh initialization. Follow the [frozen run plan](EXPERIMENT_PROTOCOL.md). The Gate 2 learning questions remain open.
+
+## Gate 3 acceptance · 2026-12-22
+- Verified `~/Desktop/gate3-P01-r2.zip` and preserved an identical Git-ignored copy at `runs/P01/gate3-P01-r2.zip`. SHA-256 `32eea9570ae37fe09841d4a2f520c5b817e580a7ac7bc13386af5c05e6ac4946`. CRC passed, all 11 entries in artifact-checksums.txt matched and all 11 source files matched the r2 notebook and disk. The five recorded commands exited 0. Independent reviewer and tester accepted the pilot. No checkpoint deserialization or model execution during review.
+- Colab Tesla T4, Python 3.12.16, torch 2.11.0+cu128, CUDA 12.8, PyArrow 18.1.0, tokenizers 0.22.2. The runner recorded 49.18 s, with 59.96 s from the preflight timestamp to completion. Export and preparation took 23.35 s combined. Fit took 13.59 s. These intervals overlap and exclude connection and evidence transfer.
+- Verified the reported pinned shard digests against the pilot source and the returned manifest fingerprint against the run and evaluation. The 20,000 training and 2,000 validation story hashes are unique and disjoint. Vocabulary 2,048. The ZIP contains hashes for the tokenizer and packed data, without the underlying files. Regenerate and check them before comparison.
+- P01 used the baseline configuration with 10 updates and one warmup update. The log has ten finite updates, 2,048 targets each, seed 42 and FP32. Validation cross-entropy changed from 7.6622015685 to 7.1839892268 and perplexity from 2126.4338 to 1318.1562 across the same 32,768 targets. Standalone evaluation matched exactly. Checkpoint SHA-256 `86cd3babcf32e0b51ea647e4b222544918dde11d23a72291aaf37629fff89328`.
+- Summing 2,048 divided by each logged update rate yields 1.9156 s, or 10,691 targets/s overall. Peak PyTorch allocation was 163,056,128 bytes (155.5 MiB). The first update consumed 79% of update time. Extrapolating this short average gives about 98 s for B01 updates alone, with substantial startup sensitivity. Allow separately for setup, data, validation, checkpoints and transfer. No estimate for other model sizes or claim about comparative performance.
+
+## P01 setup failure and correction cycle 2 · 2026-12-22
+- An earlier runtime used Python 3.13.18 and stopped at the version guard. The subsequent `~/Documents/gate3-P01.zip` SHA-256 is `a832750aac70a55ac89bd243c22467cca39603f9323aa5e135f8340706d220ac`. CRC, three artifact hashes, embedded archive identifier and all 11 source hashes matched.
+- Preflight reported Python 3.12.16, Tesla T4, 14,910 MiB free of 15,360 MiB via nvidia-smi, driver 580.82.07, torch 2.11.0+cu128, CUDA 12.8 and PyArrow 18.1.0. Command 1 exited 1 when venv invoked ensurepip. The underlying error is absent. No pilot process, dataset download, updates, evaluation, throughput or peak allocation. Connected time, billing and teardown are unknown.
+- Preserved the original notebook. Revision 2 SHA-256 `4fae2e06eaaddb8a1e29e21791900bc51593f692b58a7359d4e26376a385b933` retains the original preflight and payload. It uses venv --without-pip and provider pip --python with private path and tokenizer checks. Both cells parsed for Python 3.11/3.12. An offline Python 3.12 dry run targeted a temporary pip-free venv using a bundled pip wheel, without installing packages or importing models. Colab setup and training remain unverified.
+
+## Private checkpoint and Gate 3 preparation · 2026-12-21
+- Verified an empty private remote before initializing local Git. Pushed 36 files to `Sukrat-Singh/MicroLM-Lab` on `main` at `d184ca08a0257ab3fe91c326d27d757425ad6c0e`. Local and GitHub commit and tree IDs matched. All 18 staged snapshot files reproduced the corrected Gate 2 manifest. Kept the obsolete Gate 0 prompt `CODEX_START.md` local. The earlier Desktop result ZIPs were unavailable at this later check. Recorded hashes and prior reviews remain, with no fresh archive verification claimed.
+- The [TinyStories card](https://huggingface.co/datasets/roneneldan/TinyStories) declares [CDLA-Sharing-1.0](https://cdla.dev/sharing-1-0/). Verified public metadata at [revision f54c09f](https://huggingface.co/datasets/roneneldan/TinyStories/tree/f54c09fd23315a6f9c86f9dc80f725de7d8f9c64/data). The pilot checks published SHA-256 hashes for the first train and validation Parquet shards before reading the first 20,000 and 2,000 rows respectively. No shards downloaded locally.
+- Proposed P01 only, excluded from comparisons. Use seed 42, FP32, 10 updates × 2,048 targets = 20,480 targets, 32,768 validation targets. One warmup update accommodates the short pilot. The baseline remains at 512 updates and 26 warmup updates. Use a fresh private free Colab GPU, ₹0, at most 15 connected minutes including setup and transfer within the proposed 90-minute total. Disconnect and delete the runtime after saving `gate3-P01.zip`, even if the run fails. Report actual connected minutes.
+- Preflight requires Python 3.11 or 3.12, one CUDA device and at least 4 GiB each of free disk and GPU memory. These are conservative pilot cutoffs. The disposable virtual environment reads Colab's CUDA PyTorch and PyArrow packages and installs tokenizers 0.22.2 locally in the environment. CPU dependency pins and model code are unchanged.
+- Notebook SHA-256 `b6a482e8033da418c9270a73e4d1b308228aedc3a2cf90565cc82bb7ba9b6096`. Embedded ZIP SHA-256 `d3e23d500a572eead0f5402323a50388657cd1af91f623e5005acbe81b598660`. Both cells parsed for Python 3.11/3.12 and all 11 embedded files matched disk. Review cycle 1 fixed preflight timer reset on reruns and added a private pip location check. Preflight and launch each permit one attempt per runtime. Launch expires after two minutes. The subprocess deadline is 12 minutes from preflight start. The operator must monitor the 15-minute connected time limit. No notebook execution or GPU performance evidence yet.
+- Verify returned checksums, resolved config, dataset and tokenizer hashes, status, exact token and update counts, finite metrics and checkpoint evaluation. Use measured synchronized update time and peak allocated memory, account separately for preparation, evaluation, checkpoint and transfer overhead. Reassess B01 first, then A01 and S01/S02 against remaining time. Do not infer other model speeds from P01. Freeze the protocol only after evidence review. No Gate 4 launch authorized.
 
 ## Gate 2 CLI acceptance · 2026-12-21
 - Sukrat supplied `~/Desktop/gate2-cli-verification.zip`, SHA-256 `ec4fe7657375a58f97d289cafb8fed483ad073463086b9ffa5ca96241ef226a0`. CRC and all 21 artifact hashes matched. The [CLI notebook](../verification/gate2/MicroLM-Gate2-CLI-3bf04e0c.ipynb) payload, returned archive identifier and 18 source files match the corrected snapshot below.
