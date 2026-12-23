@@ -1,6 +1,6 @@
 # Project status
 
-Last updated 2026-12-22 after verifying the successful P01-r2 GPU pilot.
+Last updated 2026-12-23 during Gate 5. See [project closure](../PROJECT_CLOSURE.md) for the handover. Dated entries below record what was known at the time.
 
 ## Verified
 - Gate 1 decoder and unit tests exist under `src/microlm/` and `tests/`. TinyStories was prepared on Colab.
@@ -12,19 +12,66 @@ Last updated 2026-12-22 after verifying the successful P01-r2 GPU pilot.
 - Gate 0 complete. Architect reviewed the design and protocol. Git initialization was deferred until Gate 2 passed.
 - Gate 1 complete for the verified CPU snapshot. Independent reviewer and tester found no blockers.
 - Gate 2 complete for the synthetic CPU snapshot. The corrected suite passed 59 tests and the separate CLI check passed all four module commands. Independent reviewer and tester found no blockers.
-- Gate 3 complete. P01 passed independent evidence review and the comparison protocol is frozen. Gates 4–5 have not started.
+- Gate 3 complete. P01 passed independent evidence review and the comparison protocol is frozen.
+- Gate 4 core experiments complete for seed 42. Session accounting remains unverified.
+- Gate 5 engineering work complete. Independent review and offline verification passed. The approved local checkpoint includes the [closure decision](../PROJECT_CLOSURE.md) and Gate 4 and Gate 5 handover files. Private run archives remain outside Git.
 
 ## Experiments
-All planned runs B01, A01, S01, S02, A02, L01/L02 are unstarted. P01 is a feasibility pilot excluded from the comparison matrix.
+B01, A01, S01 and S02 completed 4,194,304 training targets in total, with repeated exposure across runs. Optional A02 and L01/L02 were not run. P01 is a feasibility pilot excluded from the comparison matrix.
 
 ## Open decisions
-- Confirm free Colab GPU access, quota, hardware and remaining time before Gate 4. Return the private evidence ZIP by direct download.
-- Local runtime tests are suspended by user instruction. The verified GPU configuration is limited to the P01 T4 environment.
+- Local runtime tests are suspended by user instruction. The verified GPU configuration is limited to the T4 stack used for P01 and the four core runs.
 - Recheck dataset terms before any redistribution. No dataset or derived artifacts are to be published.
 - Confirm total connected minutes across attempts, billing and runtime teardown. The ZIP cannot establish these.
 
 ## Next step
-Do not repeat P01. Confirm remaining free quota and obtain Gate 4 approval before preparing or launching B01. Start B01 from fresh initialization. Follow the [frozen run plan](EXPERIMENT_PROTOCOL.md). The Gate 2 learning questions remain open.
+Finish the learning walkthrough, including the open Gate 2 questions. No additional training is needed for the core matrix.
+
+## Gate 5 · 2026-12-23
+
+- Rechecked the five archived runs against the working tree at base commit `5185db7`. All 55 listed artifacts and 59 listed source entries matched. Both corrected Gate 2 notebook payloads matched all 18 files on disk. Historical CPU results stand separately from this offline review.
+- Rebuilt the four launchers in [guarded/](../verification/gate4/guarded/) without changing the original notebooks. Verified all eight code cells parse, both locks are exclusive, the two 120-second expiry checks remain, and the 12 embedded files match disk. Only the preflight guard changes in the scale code cells. The original session accounting uncertainty remains. No launch or checkpoint deserialization.
+- CPU setup checks used fresh temporary virtual environments and the README binary-only dependency set. Both CPython 3.11.16 and 3.12.14 resolved 27 packages using registry metadata. The initial offline 3.11 check lacked a cached PyTorch wheel. Installation and `uv pip check` passed on 3.12.14. No installation on 3.11, no local model execution and no new remote jobs.
+- Offline analysis tests passed 5/5 on both supported Python versions. In a temporary copy of 57 handover files excluding the obsolete local prompt and private evidence, all relative Markdown paths resolved and tests passed without archives. With the original private archives linked into that copy, [analysis](../scripts/analyze.py) reproduced the figures, tables and manifest byte-for-byte on both versions. The guarded notebooks regenerated identically on 3.12. An independent coordinate calculation verified all 4,144 SVG observations. Exact sample outputs stay private in `runs/analysis-samples.json`.
+- Ruff 0.17.7 passed for the new script and analysis tests. The wider isolated check on `src scripts tests verification` reported 49 findings in existing code, primarily dictionary syntax and import ordering. See the [closure assessment](../PROJECT_CLOSURE.md). No frozen source cleanup, PRD revisions, new seeds or extra experiments.
+- Independent reviewer and tester found no P0 or P1 issues. The tester verified four archives, 44 artifact hashes, 2,048 updates, 36 evaluations and eight samples, and reproduced all 11 outputs byte-for-byte on Python 3.12.14. The closure note clarifies the fit interval following review. Sukrat subsequently approved a local checkpoint only.
+
+## S01 and S02 scale comparison · 2026-12-22
+- Sukrat ran both scale experiments and supplied both archives together. S02 ran before the independent S01 review. Review of the results is retrospective. No launch by the lead. Both runs meet the numerical and artifact requirements of the [protocol](EXPERIMENT_PROTOCOL.md).
+- Byte-identical private copies are in Git-ignored directories. S01 ZIP `runs/S01/gate4-S01.zip` SHA-256 `69673acbd9c7002b1285924667c15922f6a248942e05430ba37985459ea2a504`, checkpoint `679003645e29b6280e176ed21c2e2fea09648e0aeb22649e3659cb1c2ba62b80`. S02 ZIP `runs/S02/gate4-S02.zip` SHA-256 `b469cc488f14c9758f42857bd82fa6d2fe7c8ee5f73b58c6a734355f813aa771`, checkpoint `3cb3ec035fa789afdf3f009d0bb05046aa8cf345b738df8188a5db0168f3d508`.
+- Each archive passed CRC, 11 artifact hashes, 12 source hashes and five command exits. Independent reviewer and tester agreed. No local model execution or checkpoint deserialization. Both data manifests and source checksum lists match B01 byte for byte. The software and GPU type match. Only the intended model dimensions differ. Each fresh run logged 512 updates, the frozen learning-rate schedule, nine evaluations on 32,768 targets and two 64-token samples matching the final checkpoint score. Text remained grammatically weak.
+- Launcher deviation: both local scale notebooks use `session.mkdir(exist_ok=True)` instead of the reviewed exclusive directory creation. Rerunning preflight can reset the timer before launch. The separate launch lock remains exclusive. The archived source hashes cover the experiment payload, not the outer notebook. The ZIPs cannot show whether preflight was repeated. The local notebooks are preserved as found. Use the original single-use guard for any future approved execution.
+- From recorded preflight to finish, S01 took 47.50 s and S02 took 54.42 s. Neither interval establishes total GPU time, cost or teardown. The launcher intervals were 43.02 and 51.08 s respectively.
+
+| RMSNorm run | Parameters | Final validation CE | Perplexity | Targets/s during updates | Fit seconds | Peak allocated MiB | Approx. TFLOP (6NT) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| S01 micro | 664,192 | 4.23667 | 69.18 | 101,572 | 13.04 | 85.49 | 4.18 |
+| B01 small | 2,164,416 | 3.86717 | 47.81 | 48,740 | 39.43 | 155.50 | 13.62 |
+| S02 medium | 3,737,856 | 3.66455 | 39.04 | 54,668 | 23.44 | 200.53 | 23.52 |
+
+- At 1,048,576 targets each, S02 had 18.34% lower perplexity than B01. S01 achieved the highest throughput. Mean preclip gradient norms were 0.982, 1.206 and 1.315 for S01, B01 and S02. The compute proxy estimates total work, not measured hardware throughput.
+- First updates took 0.205, 2.846 and 0.236 s respectively. Excluding only that update for sensitivity gives 103,423, 56,062 and 55,242 targets/s. This reverses the B01/S02 speed ordering. Keep the full-run rates as primary. One seed and three scales support descriptive conclusions only.
+
+## A01 normalization comparison · 2026-12-22
+- Verified the user-supplied `~/Desktop/gate4-A01.zip` and preserved a byte-identical, Git-ignored copy at `runs/A01/gate4-A01.zip`. SHA-256 `637c692f1db9e620ba28be64bdecf35a2c0a748b7f29ce6a2094af5489bd2220`. Checkpoint SHA-256 `adb6eb9aecf79f0f97c43f339bdead2ded66726f9d6f1afeed88738ceaf78ba6`. ZIP CRC, 11 artifact hashes, 12 source files and all five command exits passed. Independent review and testing agreed. The local audit did not deserialize checkpoints or execute model code.
+- B01 and A01 have byte-identical data manifests and source checksums. The reported tokenizer digest, pinned shards, T4, driver and software versions match. Only the normalization setting changed in the resolved configuration. Nine LayerNorm biases of width 192 add 1,728 parameters (2,166,144 total). Both runs started fresh and logged 512 updates, 1,048,576 training targets, the frozen learning-rate schedule and nine evaluations of 32,768 fixed targets.
+- A01 validation cross-entropy fell from 7.66199 to 3.84671 and was lower at every post-training evaluation. At step 512, A01 finished 0.02046 nats/target below B01 (3.86717). Perplexity was 46.84 versus 47.81, a 2.03% reduction. One paired seed cannot establish a general advantage. The two fixed-prompt checkpoint evaluations exactly matched the final score. Both outputs remained grammatically weak and shared 18 consecutive generated IDs at positions 30–47 with the same sampling seed.
+- Mean preclip gradient norm was 1.2284 for A01 versus 1.2061 for B01. Norms exceeded 1.0 on 442 versus 435 updates. Peak allocated memory was 155.54 versus 155.50 MiB.
+- A01 averaged 53,304 targets/s across all updates (19.67 s) versus 48,740 for B01 (21.51 s). First updates took 0.23 versus 2.85 s. As a sensitivity check only, steps 2–512 averaged 53,823 versus 56,062 targets/s. The ranking reverses, so the data do not establish a speed advantage. Initial validation was logged at 1.77 versus 16.00 s into fit. A01 fit took 23.57 s, launcher 51.81 s and preflight timestamp to finish 57.87 s. Total session time, billing and teardown remain unverified.
+
+## B01 baseline acceptance · 2026-12-22
+- Verified the supplied `~/Desktop/gate4-B01.zip` and preserved a byte-identical, Git-ignored copy at `runs/B01/gate4-B01.zip`. SHA-256 `db04273dfdf9b6d5368d7e6bf88ee3908137653389890e20b83f579449d7d6a0`. ZIP CRC, all 11 artifact digests and 12 source files matched. All five commands exited 0. Checkpoint SHA-256 `5b5137e3d8781153ff1f81134bc7e67fc81e65446fecf6127e2336ca12c18562`. Local review used logs and bytes only, without checkpoint deserialization or model execution.
+- The returned data manifest matches P01 byte for byte, including the frozen tokenizer hash and disjoint story hashes. No raw corpus or tokenizer was included for independent reconstruction. Resolved config matches the baseline with vocabulary 2,048. Fresh seed 42, FP32, RMSNorm, 2,164,416 parameters, 512 updates × 2,048 targets = 1,048,576 training targets.
+- Rechecked every logged learning rate and token count. First and last update losses were 7.67404 and 3.92179 on different batches. All preclip gradient norms were finite (0.5742–2.2200), with 435 of 512 above the 1.0 clipping threshold.
+- Held-out cross-entropy fell from 7.66220 to 3.86717 (49.53% lower). Perplexity fell from 2,126.43 to 47.81. All nine evaluations used 32,768 fixed targets. Both standalone checkpoint scores exactly matched the final evaluation. Both frozen prompts produced 64 tokens. The outputs are grammatically weak and share 30 consecutive generated IDs at positions 30–59 using the same sampling seed. This single run supports improved next-token prediction, with no comparative claim.
+- Tesla T4, Python 3.12.16, torch 2.11.0+cu128, CUDA 12.8, tokenizers 0.22.2 and PyArrow 18.1.0. Recomputed update-only throughput of 48,739.87 targets/s over 21.51 s. Fit took 39.43 s including validation and checkpointing. Peak PyTorch allocation was 155.5 MiB. The launcher took 78.94 s, or 104.80 s from the preflight timestamp. These are overlapping intervals. Billing, teardown and total connected minutes cannot be inferred from them.
+
+## Gate 4 preparation · 2026-12-22
+- Gate 3 checkpoint `5185db78f5c433c276abb43a274cf916e863c7bf` reached private GitHub main. Local and remote tree IDs matched. The Gate 4 notebooks and documentation changes are local. No run data or checkpoints were pushed.
+- Four single-use notebooks share archive SHA-256 `7cc4df6d063f4c1a75131faa775f8a3e014d97cbb2a1a2ae90c4ccf99d93f56a`. Each contains the 11 verified P01 files plus the comparison runner. The [B01 notebook](../verification/gate4/guarded/MicroLM-Gate4-B01.ipynb) SHA-256 is `8144735f16f2de5aa8af394944462d0fca752739094e970f430d73be8c14f7cc`.
+- Independent reviewer and tester found no static blockers. Both code cells in each notebook parsed and the archive CRC and all 12 file contents matched. Isolated confirmation logic with simulated inputs accepted a valid run ID once and rejected missing readiness, expired preflight, a different notebook ID, incorrect confirmation, altered payload and repeated launch. No model tests, dataset downloads, package installations or GPU jobs ran during preparation.
+- Each notebook targets the P01 Tesla T4 stack, Python 3.12.16, torch 2.11.0+cu128, CUDA 12.8, PyArrow 18.1.0 and tokenizers 0.22.2. A discrepancy requires review. The runner checks the manifest and tokenizer before fitting. It checks 512 training rows, nine scheduled validation rows, checkpoint consistency and both final samples. All four core runs have since been verified. See the scale launcher deviation above.
+- Proposed cap per separately approved session is 15 minutes at ₹0 including setup, transfer and deletion. Launch confirmation expires after 120 seconds. A 540-second experiment timeout sits within a 720-second work deadline from preflight. Actual connected time, prior evidence review, account quota and payment status require manual confirmation. The proposed aggregate ceiling is 90 GPU minutes including previous sessions. No automatic retries or chaining.
 
 ## Gate 3 acceptance · 2026-12-22
 - Verified `~/Desktop/gate3-P01-r2.zip` and preserved an identical Git-ignored copy at `runs/P01/gate3-P01-r2.zip`. SHA-256 `32eea9570ae37fe09841d4a2f520c5b817e580a7ac7bc13386af5c05e6ac4946`. CRC passed, all 11 entries in artifact-checksums.txt matched and all 11 source files matched the r2 notebook and disk. The five recorded commands exited 0. Independent reviewer and tester accepted the pilot. No checkpoint deserialization or model execution during review.

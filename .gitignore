@@ -20,3 +20,9 @@ checkpoints/
 *.pt
 *.pth
 *.safetensors
+
+# Private exports include checkpoints even when their filenames end in .zip.
+/gate3-P01*.zip
+/gate4-*.zip
+# Keep the original local launchers as evidence. Use only guarded/ for reproduction.
+/verification/gate4/MicroLM-Gate4-*.ipynb
