@@ -2,7 +2,7 @@
 
 After training on the TinyStories training split, the small baseline improved its next-token predictions on a fixed prefix of the separate validation split. The medium model achieved the lowest final validation loss. The micro model processed the most targets per second. The two small models finished within 0.021 nats per target of one another.
 
-[Measurements](TABLES.md) · [Resolved configurations and hashes](run_manifest.json) · [Frozen protocol](../docs/EXPERIMENT_PROTOCOL.md) · [Reproduction](../README.md#offline-analysis)
+[Measurements](TABLES.md) · [Resolved configurations and hashes](run_manifest.json) · [Protocol and reproduction](../docs/REPRODUCTION.md)
 
 ## Design
 
@@ -18,7 +18,7 @@ Validation CE fell from 7.6622 to 3.8672 nats per target, a 49.53% decline. Perp
 
 ![Training and validation loss at each logged token count](figures/loss.svg)
 
-The eight final samples remained grammatically weak. Both prompts, “Once upon a time” and “One morning, a little girl”, used seed 42 reset per prompt, temperature 1, no top-k filtering and a 64-token ceiling or EOS. All generated 64 tokens. B01 shared 30 consecutive generated IDs across prompts, so these samples offer limited independent evidence of quality. The private sample appendix in `runs/analysis-samples.json` preserves the exact text, IDs and decoding settings for every prompt, regenerated from each archive’s two sample files.
+The eight final samples remained grammatically weak. Both prompts, “Once upon a time” and “One morning, a little girl”, used seed 42 reset per prompt, temperature 1, no top-k filtering and a 64-token ceiling or EOS. All generated 64 tokens. B01 shared 30 consecutive generated IDs across prompts, so these samples offer limited independent evidence of quality. Offline analysis reconstructs the exact text, IDs and decoding settings from each archive’s two sample files and writes them privately to `runs/analysis-samples.json`.
 
 ## 2. How did LayerNorm change training?
 
@@ -32,7 +32,7 @@ Across S01, B01 and S02, increasing the model size from 0.66M through 2.16M to 3
 
 ![Final validation loss versus parameter count and estimated work](figures/scale.svg)
 
-Throughput is total training targets divided by the sum of synchronized update durations, reconstructed as 2,048 divided by each logged rate. Fit time also includes model setup, evaluation and checkpointing. Neither measures the connected session. Peak memory measures PyTorch allocation during fit only.
+Throughput is total training targets divided by the sum of synchronized update durations, reconstructed as 2,048 divided by each logged rate. The four fits took 99.48 seconds in total, including model initialization, batch transfers, validation and checkpointing. This excludes environment setup, data preparation and evidence downloads. Neither timing measure captures the connected session. Peak memory measures PyTorch allocation during fit only.
 
 ![All-update throughput and the sensitivity to omitting update one](figures/throughput.svg)
 
@@ -40,6 +40,8 @@ B01 spent 2.85 seconds on its first update compared with about 0.23 seconds for 
 
 ## Scope and deviations
 
-All four comparisons completed, totaling 4,194,304 training targets with repeated exposure across runs. P01 was a separate 10-update pilot. Optional A02 and L01/L02 were skipped. S02 ran before independent S01 review. The original scale notebooks allowed preflight to reset the timer. The archives cannot establish whether that occurred, total connected minutes, teardown or charges. See [evidence history](../docs/STATUS.md).
+All four comparisons completed, totaling 4,194,304 training targets with repeated exposure across runs. The separate 10-update P01 pilot tested feasibility. The optional learned-position experiment (A02) and learning-rate variants (L01/L02) were skipped.
+
+S02 ran before independent review of S01. In the original S01 and S02 notebooks, repeating preflight could reset the session timer. The archives cannot establish whether that occurred, total connected minutes, teardown or charges. The [guarded notebooks](../docs/REPRODUCTION.md#running-the-four-comparisons) prevent a second preflight in the same runtime.
 
 A single seed, a fixed validation prefix and exact-only duplicate checks limit generalization. These three sizes cannot establish a scaling law. A future study could replicate the normalization pair across seeds and standardize timing warmup. No follow-up experiments are part of these results.

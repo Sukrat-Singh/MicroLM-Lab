@@ -1,53 +1,66 @@
-# Architecture and Technical Design
+# Decoder architecture
 
-## Model
-PyTorch (isolated Python 3.11/3.12 environment after compatibility verification). Write original modules using tensors, linear projections, matrix multiplication, softmax and autograd. Standard optimizer and loss functions are permitted. Do not use Hugging Face model classes, nn.Transformer, downloaded weights, or copied implementations. A third-party tokenizer library is permitted; document its exact version.
+[MicroLM](../src/microlm/model.py) is a decoder-only Transformer implemented with PyTorch tensors and autograd. The four runs share the same causal attention, rotary positions, gated feed-forward layers and tied output projection. The comparisons vary normalization or model dimensions.
 
-For input x of shape [B,T], embedding -> [B,T,D]. Every decoder block is pre-norm:
-- h = x + Attention(Norm(x))
-- y = h + SwiGLU(Norm(h))
-- Final norm and tied linear projection to [B,T,V].
+## From token IDs to logits
 
-Attention: Q/K/V shape [B,H,T,D/H], apply RoPE to Q/K only, scale QK^T by sqrt(head_dim), mask future keys before softmax, multiply by V and project. Require even head_dim and D divisible by H. Test causal isolation, finite values, and shape handling. For v0.1 use explicit attention, not custom kernels; optimized attention may be a later experiment.
+A packed window of 129 IDs supplies 128 next-token predictions. For a short example, the window `[0, 17, 23, 1]` gives inputs `[0, 17, 23]` and targets `[17, 23, 1]`. The next window starts with the last ID as context. Positions restart at zero in each window.
 
-RMSNorm: x * rsqrt(mean(x^2) + eps) * weight. LayerNorm alternative centers and scales with affine weights; report the resulting parameter delta. SwiGLU: down(SiLU(gate(x)) * up(x)). All attention/FFN projections bias-free, norm parameters as required.
+Let B be batch size, T sequence length, D model width, H the number of heads, d = D/H the head width, F the feed-forward width and V the vocabulary size. The two small models use these shapes for one microbatch.
 
-RoPE: use paired coordinates, consistent convention for rotating each pair, inverse frequencies based on dimension and base 10000; positions start at zero for each independent fixed-length example. Verify against small analytical cases. No learned positional embeddings in baseline.
+| Tensor | Shape | Small model |
+|---|---|---|
+| Input IDs and shifted targets, each | [B, T] | [8, 128] |
+| Embeddings and residual stream | [B, T, D] | [8, 128, 192] |
+| Queries, keys and values, each | [B, H, T, d] | [8, 4, 128, 48] |
+| Attention scores | [B, H, T, T] | [8, 4, 128, 128] |
+| Gated hidden activations | [B, T, F] | [8, 128, 512] |
+| Logits | [B, T, V] | [8, 128, 2048] |
 
-Tie token embedding and language-model output weights; exclude duplicate storage from counts. Input and target are shifted by one token; loss averages over non-padding targets (prefer full packed sequences). No label smoothing. Weight initialization explicitly specified and tested; normal std 0.02 for embeddings/linear weights and unit RMSNorm scale. No dropout in baseline.
+Each block normalizes its input before each branch. Both branches project back to width D so their outputs can be added to the residual stream.
 
-## Configurations
-Shared: vocabulary actual size <=2048 (target 2048), context 128, 4 heads, RoPE, tied embeddings.
-| ID | d_model | layers | FFN hidden | heads | estimate when vocab=2048 |
-|---|---:|---:|---:|---:|---:|
-| micro | 128 | 2 | 352 | 4 | 664,192 |
-| small / baseline | 192 | 4 | 512 | 4 | 2,164,416 |
-| medium | 256 | 4 | 704 | 4 | 3,737,856 |
+```text
+h = x + Attention(Norm₁(x))
+y = h + SwiGLU(Norm₂(h))
+```
 
-Count formula for bias-free baseline: V*D + L*(4*D^2 + 3*D*F + 2*D) + D. Verify using unique trainable parameters after initialization. If actual vocab differs, update counts; do not silently pad the model to a fictional parameter count.
+After the final block, a separate normalization feeds a linear projection using the same V × D weight matrix as the token embedding. The embedding and linear weights start from a normal distribution with mean zero and standard deviation 0.02. The projections have no biases and the decoder uses no dropout.
 
-## Data and tokenizer
-- TinyStories source: https://huggingface.co/datasets/roneneldan/TinyStories ; verify official source, license/terms, revision and availability before accessing it.
-- Select bounded deterministic subset (initial maximum 20,000 train, 2,000 official validation stories); use fixed revision, deterministic selection and record actual counts. Preserve original split, check exact duplicate hashes across splits and document exclusions; do not use validation text for tokenizer training.
-- Train BPE tokenizer on training stories only, target vocabulary 2048 including BOS/EOS and UNK. Record actual vocabulary, config and artifact SHA256. Verify special IDs and round-trip expectations. Normalize consistently; document any lossy normalization.
-- Join stories via explicit separator tokens and pack into context+1 token windows, preserving story boundaries with EOS. Allow attention across adjacent stories in a packed sequence and state this choice; never pack across train/validation boundary. Deterministic shuffle/sampling. Define tail handling and record dropped tokens.
-- Save split manifests and cache token IDs locally/remote; do not commit full data, secrets or third-party artifacts without permission.
+## Causal attention and rotary positions
 
-## Repository layout
+[Attention](../src/microlm/attention.py) splits each projection across four heads. Each head has even width. RoPE rotates adjacent coordinates of queries and keys, leaving values unchanged. At position p, pair j (zero-based) rotates through θ = p × 10000^(−2j/d) radians.
 
-- [Decoder and training modules](../src/microlm/) include the model, data pipeline, evaluation and checkpoint handling.
-- [Baseline](../configs/baseline.json) fixes the training settings. The [experiment runner](../verification/gate4/experiment.py) changes normalization or model dimensions for paired runs.
-- [Tests](../tests/) cover the model and training pipeline. The analysis tests are in a subdirectory to keep them separate from the historical Gate 2 notebook bundle.
-- [Verification](../verification/) contains the historical CPU and pilot launchers and the [guarded comparison notebooks](../verification/gate4/guarded/).
-- [Offline analysis](../scripts/analyze.py) verifies private archives in Git-ignored `runs/` and writes [measurements and figures](../reports/RESULTS.md). It reads JSON records and hashes checkpoint bytes without importing the model.
-- [Learning notes](LEARNING_NOTES.md) walk through the math and implementation.
+```text
+(a, b) → (a cos θ − b sin θ, a sin θ + b cos θ)
+```
 
-## Interfaces / invariants
-- Train CLI accepts config, data directory, output directory, explicit device and optional resume. Fail rather than silently fall back to CPU from a requested GPU.
-- Training metrics: update step, cumulative actual train tokens, train loss, LR, preclip gradient norm, elapsed seconds, recent tokens/sec, device memory when available. Eval records separate held-out loss, perplexity, number of evaluated tokens, step and train tokens.
-- Checkpoint includes model, optimizer, scheduler state, RNG state and data iterator state (or exactly reconstructible position), canonical config/hash, step, cumulative tokens. Validate compatibility, atomic write, resume tests. Exact reproducibility across hardware is not promised.
-- Evaluation uses model.eval(), inference/no grad, token-weighted loss, same fixed val batches for every paired run. Autoregressive sampling uses configurable temperature, top-k and seed and stops on EOS/max tokens.
-- Exclude expensive run and dataset downloads from unit tests. Avoid implicit network or automatic training at import time.
+The query–key dot product depends on the relative rotation of the two positions. The implementation divides scores by √d and sets future scores to negative infinity before softmax. The remaining probabilities sum to one across the current and earlier positions. Each head uses those probabilities to mix values. A linear map combines the concatenated heads.
 
-## Learning checkpoints
-Explain tensor shapes and causal masking; derive parameter counts, RMS normalization and RoPE rotation; explain cross-entropy/perplexity, AdamW, clipping and scheduler; explain why equal-token comparison differs from equal-compute comparison.
+## Normalization and SwiGLU
+
+The [layer implementations](../src/microlm/layers.py) compute statistics across the features of each token. Both norms use ε = 10⁻⁵ and learned scales γ initialized to one.
+
+- **RMSNorm** computes `γ × x / √(mean(x²) + ε)`, without subtracting the feature mean.
+- **LayerNorm** sets `z = x − mean(x)` and computes `γ × z / √(mean(z²) + ε) + β`. The bias β starts at zero. A01 uses LayerNorm at all nine normalization sites.
+- **SwiGLU** computes `down(SiLU(gate(x)) × up(x))`. Two D-to-F projections produce the gate and candidate features. Their elementwise product passes through an F-to-D projection.
+
+## Unique trainable parameters
+
+For L blocks with RMSNorm, the count is `VD + L(4D² + 3DF + 2D) + D`. The tied embedding contributes VD once. Each block contributes four attention matrices, three feed-forward matrices and two normalization scales. The final scale adds D. Rotary positions have no trainable weights.
+
+| Run | Norm | D | L | F | Head width | Parameters |
+|---|---|---:|---:|---:|---:|---:|
+| B01 | RMSNorm | 192 | 4 | 512 | 48 | 2,164,416 |
+| A01 | LayerNorm | 192 | 4 | 512 | 48 | 2,166,144 |
+| S01 | RMSNorm | 128 | 2 | 352 | 32 | 664,192 |
+| S02 | RMSNorm | 256 | 4 | 704 | 64 | 3,737,856 |
+
+For B01, the embedding contributes 393,216 parameters, each block adds 442,752 and the final normalization adds 192. A01 adds (2L + 1)D = 9 × 192 = 1,728 bias parameters. The normalization comparison therefore changes both centering and affine capacity.
+
+## Training, evaluation and recovery
+
+[Training](../src/microlm/train.py) sums next-token negative log probabilities for each of two microbatches and divides each sum by 2,048 before backpropagation. The accumulated gradient represents the mean over the whole update. The trainer records its global norm, clips at 1.0 and applies AdamW with weight decay on matrices. The [baseline configuration](../configs/baseline.json) fixes the warmup and cosine schedule.
+
+[Evaluation](../src/microlm/evaluate.py) divides total negative log likelihood by the number of targets, weighting each token equally. Perplexity is the exponential of this mean cross-entropy. All four runs use the same validation prefix.
+
+At validation boundaries, [checkpointing](../src/microlm/checkpoint.py) atomically saves model and optimizer states, random number generator states, the configuration and its hash, data fingerprint, step, window and target counts, and a hash and byte length for the metrics log prefix. The step and window count determine the learning rate and position in the shuffled data. Resume checks compatibility and preserves any log suffix beyond the checkpoint separately, avoiding duplicate entries. Exact numerical agreement across hardware or software versions is uncertain.

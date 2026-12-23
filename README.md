@@ -2,7 +2,7 @@
 
 How much does model size matter when every decoder sees the same million training targets? MicroLM Lab compares three Transformer sizes and two normalization methods on TinyStories. The implementation uses PyTorch tensor operations and autograd for a decoder built from scratch.
 
-[Research report](reports/RESULTS.md) · [Measurements](reports/TABLES.md) · [Run manifest](reports/run_manifest.json) · [Architecture](docs/ARCHITECTURE.md) · [Project closure](PROJECT_CLOSURE.md)
+[Research report](reports/RESULTS.md) · [Measurements](reports/TABLES.md) · [Run manifest](reports/run_manifest.json) · [Architecture](docs/ARCHITECTURE.md) · [Reproduction](docs/REPRODUCTION.md)
 
 ## Results
 
@@ -36,7 +36,7 @@ All four runs completed 512 updates on a Tesla T4. The primary endpoint was fina
 - **Optimization.** Each run started fresh with seed 42, FP32, the same shuffled window order and 1,048,576 training targets. Two microbatches of eight sequences produced 2,048 targets per update. AdamW used linear warmup, cosine decay and global gradient clipping.
 - **Evaluation.** Initial validation and checks every 64 updates used the first 32,768 validation targets. Findings describe this fixed prefix and one seed. The short feasibility pilot was excluded.
 
-See the [frozen protocol](docs/EXPERIMENT_PROTOCOL.md) for exact controls, [baseline configuration](configs/baseline.json) for optimizer settings and [experiment runner](verification/gate4/experiment.py) for the changes between runs.
+The [reproduction guide](docs/REPRODUCTION.md) gives the exact preprocessing hashes, configurations and run instructions.
 
 ## Decoder architecture
 
@@ -62,53 +62,31 @@ flowchart TD
     P --> L["Next-token logits"]
 ```
 
-All models use four attention heads. The [attention implementation](src/microlm/attention.py) rotates query and key pairs, divides dot products by the square root of the head dimension and masks future keys before softmax. [Decoder blocks](src/microlm/model.py) use RMSNorm throughout except in A01, where LayerNorm replaces every normalization, including the final one. The output projection reuses the token embedding matrix. The [learning notes](docs/LEARNING_NOTES.md) derive parameter counts and walk through a training step.
+All models use four attention heads. The [attention implementation](src/microlm/attention.py) rotates query and key pairs, divides dot products by the square root of the head dimension and masks future keys before softmax. [Decoder blocks](src/microlm/model.py) use RMSNorm throughout except in A01, where LayerNorm replaces every normalization, including the final one. The output projection reuses the token embedding matrix. The [architecture guide](docs/ARCHITECTURE.md) derives the parameter counts and traces one update.
 
-## Setup and verification
+## Installation and usage
 
-Run commands from the repository root with Python 3.11 or 3.12. Start with the offline tests on a clean checkout. They need only the standard library.
-
-### Offline analysis
+Run commands from the repository root with Python 3.11 or 3.12. The offline analysis tests use only the standard library.
 
 ```sh
 python3.12 -IB tests/analysis/test_analysis.py -v
 ```
 
-To regenerate the measurements, figures and manifest, the original private ZIPs must be present at `runs/<ID>/gate4-<ID>.zip` for all four runs. A clean checkout intentionally omits these archives. With those files available, use the following command.
+To install the synthetic test dependencies on a suitable remote Linux CPU host with `uv`, use a fresh environment.
 
 ```sh
-python3.12 -IB scripts/analyze.py
-```
-
-The script validates archive hashes, source fingerprints, metrics and comparison controls. It hashes checkpoint bytes without loading models and writes the exact sample appendix privately to `runs/analysis-samples.json`. New GPU runs cannot replace the pinned archives. See [GPU reproduction](docs/GPU_REPRODUCTION.md) for the separate approval, environment and evidence requirements.
-
-### Synthetic CPU suite
-
-Use a fresh approved remote Linux environment with `uv`. The project laptop remains restricted from runtime tests under the [repository safeguards](AGENTS.md). This suite uses synthetic fixtures and requires no private evidence or GPU.
-
-```sh
-uv venv --python 3.12.14 .venv
+uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python --only-binary :all: -r pyproject.toml --extra test
 uv pip check --python .venv/bin/python
-export PYTHONPATH=src OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
-timeout 120s .venv/bin/python -m pytest -q -ra tests/test_*.py
 ```
 
-The historical CPU snapshot recorded 59 test passes and a separate [four-command CLI check](verification/gate2/MicroLM-Gate2-CLI-3bf04e0c.ipynb). The subsequent offline review verified five analysis tests on both supported Python versions and reproduced the tables and figures from private archives. See the [evidence log](docs/STATUS.md) for the scope of each check.
+For test commands, GPU setup and the four training notebooks, see [Reproduction](docs/REPRODUCTION.md). Regenerating the tables, figures and manifest with `python3.12 -IB scripts/analyze.py` requires the [four original private archives](docs/REPRODUCTION.md#offline-analysis). A fresh training run produces different evidence.
 
-The [CPU workflow](.github/workflows/ci.yml) runs the synthetic suite, offline tests and selected Ruff checks on Python 3.11 and 3.12. It requires manual dispatch after explicit approval and confirmation of free runner minutes. 
+## Verification
 
-## Repository guide
-
-| Path | Contents |
-|---|---|
-| [src/microlm/](src/microlm/) | Decoder, data preparation, training, evaluation and checkpoint recovery |
-| [configs/](configs/) | Frozen baseline settings |
-| [tests/](tests/) | Model, data, training, evaluation and analysis tests |
-| [verification/](verification/) | Historical verification notebooks and guarded GPU launchers |
-| [scripts/](scripts/) | Offline archive validation and figure generation |
-| [reports/](reports/) | Scientific report, tables, figures and run manifest |
-| [docs/](docs/) | [Requirements](docs/PRD.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md), design and experiment records |
+- The historical CPU snapshot passed 59 synthetic tests and a separate four-command CLI integration check. Training loss on a synthetic repeated-token fixture fell from 1.9580 to 1.3075. The original CPU result archives were unavailable for reinspection.
+- [Hosted CPU verification](https://github.com/Sukrat-Singh/MicroLM-Lab/actions/runs/51260049073) passed on Python 3.11 and 3.12 at `7a8fe37`. Both jobs ran the synthetic suite, offline analysis tests and selected Ruff checks. The [workflow](.github/workflows/ci.yml) runs only on manual dispatch.
+- Historical checks matched 55 artifact hashes and 59 source hashes and confirmed 25 successful command exits across the pilot and four comparisons. Offline analysis regenerated the measurements, figures and run manifest byte for byte from the four comparison archives.
 
 ## References and license
 
@@ -118,4 +96,4 @@ The [CPU workflow](.github/workflows/ci.yml) runs the synthetic suite, offline t
 - Zhang & Sennrich (2019), [RMSNorm](https://arxiv.org/abs/1910.07467)
 - Shazeer (2020), [GLU Variants Improve Transformer](https://arxiv.org/abs/2002.05202)
 
-The original software and accompanying documentation use the [MIT License](LICENSE). Dependencies and [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) have their own terms. Dataset files, checkpoints, generated text and raw experiment archives are excluded from this repository.
+Sukrat Singh Kushwaha developed MicroLM Lab with AI assistance from OpenAI Codex. The original software and accompanying documentation use the [MIT License](LICENSE). Dependencies and [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) have their own terms. Dataset files, checkpoints, generated text and raw experiment archives are excluded from this repository.
