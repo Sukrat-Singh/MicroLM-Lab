@@ -1,6 +1,6 @@
 # TinyStories at one million training targets
 
-A small decoder learned next-token prediction on the held-out prefix. The medium model achieved the lowest final validation loss. The micro model processed the most targets per second. The two small models finished within 0.021 nats per target of one another.
+After training on the TinyStories training split, the small baseline improved its next-token predictions on a fixed prefix of the separate validation split. The medium model achieved the lowest final validation loss. The micro model processed the most targets per second. The two small models finished within 0.021 nats per target of one another.
 
 [Measurements](TABLES.md) · [Resolved configurations and hashes](run_manifest.json) · [Frozen protocol](../docs/EXPERIMENT_PROTOCOL.md) · [Reproduction](../README.md#offline-analysis)
 

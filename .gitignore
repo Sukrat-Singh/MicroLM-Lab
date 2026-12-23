@@ -22,7 +22,28 @@ checkpoints/
 *.safetensors
 
 # Private exports include checkpoints even when their filenames end in .zip.
-/gate3-P01*.zip
-/gate4-*.zip
+gate3-P01*.zip
+gate4-*.zip
 # Keep the original local launchers as evidence. Use only guarded/ for reproduction.
 /verification/gate4/MicroLM-Gate4-*.ipynb
+
+# Local instructions, test output and extracted private evidence.
+/CODEX_START.md
+/gate*.xml
+/gate1-verification*.zip
+/gate2*verification*.zip
+/evidence/
+/prepared/
+analysis-samples.json
+sample-*.json
+metrics.jsonl
+runner.log
+verification-summary.json
+*.parquet
+train.jsonl
+validation.jsonl
+val.jsonl
+train.bin
+val.bin
+tokenizer.json
+manifest.json

@@ -1,0 +1,43 @@
+name: CPU verification
+
+# Dispatch only after approval and confirmation of sufficient free runner minutes.
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    env:
+      CUDA_VISIBLE_DEVICES: ""
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install CPU dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: uv==0.12.19 ruff==0.17.7
+          .venv/bin/uv pip install --python .venv/bin/python --only-binary :all: -r pyproject.toml --extra test
+          .venv/bin/uv pip check --python .venv/bin/python
+          .venv/bin/python -c 'from importlib.metadata import version; assert version("torch") == "2.12.0+cpu"'
+      - name: Run synthetic decoder and training tests
+        run: timeout 120s .venv/bin/python -m pytest -q -ra tests/test_*.py
+      - name: Run offline analysis tests
+        run: timeout 30s .venv/bin/python -IB tests/analysis/test_analysis.py -v
+      - name: Check selected Ruff rules and analysis code
+        run: |
+          .venv/bin/ruff check --isolated --select E9,F63,F7,F82 src tests scripts verification
+          .venv/bin/ruff check --isolated scripts tests/analysis
