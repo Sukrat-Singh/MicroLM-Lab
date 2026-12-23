@@ -96,7 +96,7 @@ timeout 120s .venv/bin/python -m pytest -q -ra tests/test_*.py
 
 The historical CPU snapshot recorded 59 test passes and a separate [four-command CLI check](verification/gate2/MicroLM-Gate2-CLI-3bf04e0c.ipynb). The subsequent offline review verified five analysis tests on both supported Python versions and reproduced the tables and figures from private archives. See the [evidence log](docs/STATUS.md) for the scope of each check.
 
-The [CPU workflow](.github/workflows/ci.yml) runs the synthetic suite, offline tests and selected Ruff checks on Python 3.11 and 3.12. It requires manual dispatch after explicit approval and confirmation of free runner minutes. No hosted CI pass is claimed.
+The [CPU workflow](.github/workflows/ci.yml) runs the synthetic suite, offline tests and selected Ruff checks on Python 3.11 and 3.12. It requires manual dispatch after explicit approval and confirmation of free runner minutes. 
 
 ## Repository guide
 
